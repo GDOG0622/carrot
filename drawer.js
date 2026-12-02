@@ -696,7 +696,7 @@ export function injectExtensionDrawer({
                 <div class="cip-ext-nav">
                     <button class="cip-ext-nav-btn menu_button" data-cip-tab="main">主要</button>
                     <button class="cip-ext-nav-btn menu_button" data-cip-tab="notifications">通知</button>
-                    <button class="cip-ext-nav-btn menu_button" data-cip-tab="optimization">酒馆轻优化</button>
+                    <button class="cip-ext-nav-btn menu_button" data-cip-tab="optimization">优化</button>
                     <button class="cip-ext-nav-btn menu_button" data-cip-tab="api">API</button>
                     <button class="cip-ext-nav-btn menu_button" data-cip-tab="message">消息</button>
                 </div>
@@ -961,7 +961,7 @@ function bindOptimizationPane(panel) {
             const state = getBackendStatus().lightOptimization;
             const messages = {
                 installed: '启动补丁已安装。请刷新酒馆页面。',
-                unsupported: '此 SillyTavern 版本无法自动安装轻优化。',
+                unsupported: '此 SillyTavern 版本无法自动安装优化功能。',
                 conflict: '相关酒馆源码已有改动，自动安装已跳过。',
                 'git-missing': '服务器上的 Git 不可用，自动安装已跳过。',
                 failed: '自动安装失败，请查看酒馆服务日志。',
