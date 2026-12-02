@@ -24,6 +24,10 @@ if [ ! -e "$LINK" ] && [ ! -L "$LINK" ]; then
     exit 0
 fi
 
+if [ -f "$LINK/light-optimization.js" ]; then
+    node "$LINK/light-optimization.js" --restore "$ST_ROOT"
+fi
+
 echo "[步骤] 删除 $LINK"
 rm -rf "$LINK"
 

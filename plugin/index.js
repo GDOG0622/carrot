@@ -38,6 +38,7 @@ function detectRuntime() {
 
 const runtime = detectRuntime();
 let stopBackgroundChat;
+let stopLightOptimization;
 
 function getStRoot() {
     return path.resolve(__dirname, '..', '..');
@@ -129,6 +130,10 @@ async function init(router) {
     // router 是裸的 express.Router，需要自己加 body parser
     router.use(express.json({ limit: '1mb' }));
 
+    const { initLightOptimization } = require('./light-optimization');
+    const lightOptimization = await initLightOptimization(getStRoot(), router);
+    stopLightOptimization = lightOptimization.cleanup;
+
     // 健康检查 —— 前端用它探测 plugin 是否启用，附带运行环境信息
     router.get('/ping', (req, res) => {
         res.json({
@@ -136,6 +141,7 @@ async function init(router) {
             version: manifest.version,
             name: manifest.name,
             runtime,
+            lightOptimization: lightOptimization.state,
         });
     });
 
@@ -230,6 +236,7 @@ async function init(router) {
 
 async function exit() {
     stopBackgroundChat?.();
+    stopLightOptimization?.();
     console.log('[carrot-plugin] 退出');
 }
 

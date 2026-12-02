@@ -4,7 +4,7 @@
 
 前端扩展 + 可选的酒馆后端 plugin 两部分组成。只装前端也能用大部分功能；装上后端可以额外获得链接解析、图片中转、语音转文字、Web Push、角色主动发消息等能力。
 
-> 当前版本：前端 `8.0.66` / 后端 `8.0.55`
+> 当前版本：前端 `8.0.67` / 后端 `8.0.56`
 
 ---
 
@@ -58,14 +58,9 @@
 
 在扩展设置的「酒馆轻优化」页，按浏览器选择要加载的 API 类型。选项默认全开。取消后，下次打开酒馆会跳过对应的初始化和专属预设。AI Horde 关闭时，浏览器也会跳过它的脚本。聊天补全始终可用，关闭当前 API 后，酒馆会切换到聊天补全。
 
-这项功能需要在 SillyTavern 1.19.0 的提交 `06bde939fb1e9c4c8d8641d810f0a916b5bce127` 上安装与 Carrot 一起提供的 [启动补丁](sillytavern-light-optimization.patch)。在 SillyTavern 仓库根目录执行以下命令，将补丁路径换成实际路径。检查通过后再应用补丁并重启酒馆。
+更新 Carrot 扩展后，在「API」同步后端并重启酒馆。新版后端第一次启动时会在兼容的 SillyTavern 1.19.0（提交 `06bde939fb1e9c4c8d8641d810f0a916b5bce127`）自动安装补丁。已手动安装 8.0.66 所附补丁的酒馆可继续使用。
 
-```sh
-git apply --check /path/to/carrot/sillytavern-light-optimization.patch
-git apply /path/to/carrot/sillytavern-light-optimization.patch
-```
-
-可在同一位置执行 `git apply --reverse /path/to/carrot/sillytavern-light-optimization.patch` 并重启酒馆来还原补丁。升级酒馆前先还原，以便 Git 拉取新版。若只想临时恢复全部接口，在「酒馆轻优化」中重新勾选，刷新网页即可。
+升级 SillyTavern 前，可在酒馆根目录用 `node plugins/carrot/light-optimization.js --restore .` 还原补丁，然后直接升级。Carrot 的卸载脚本也会尝试还原。若只想临时恢复全部接口，在「酒馆轻优化」中重新勾选，刷新网页即可。
 
 ### 通知
 

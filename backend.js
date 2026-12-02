@@ -11,6 +11,7 @@ const state = {
     ready: false,            // plugin 是否可用
     version: '',             // plugin 返回的版本
     lastError: '',
+    lightOptimization: null,
     pollTimer: null,
     modal: null,             // 引导面板 DOM
     runtime: { managed: false, manager: null },  // 进程是否受 pm2/systemd 管
@@ -72,12 +73,14 @@ export async function pingBackend() {
             state.ready = true;
             state.version = data.version || '';
             state.lastError = '';
+            state.lightOptimization = data.lightOptimization || null;
             if (data.runtime) state.runtime = data.runtime;
             return true;
         }
         throw new Error('ping 返回非 ok');
     } catch (e) {
         state.ready = false;
+        state.lightOptimization = null;
         state.lastError = e?.message || String(e);
         return false;
     }

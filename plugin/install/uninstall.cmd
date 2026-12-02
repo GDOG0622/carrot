@@ -25,6 +25,10 @@ if not exist "!ST_ROOT!\plugins\carrot" (
 )
 
 REM 删已复制的 plugin 目录（也兼容旧版目录软链）
+if exist "!ST_ROOT!\plugins\carrot\light-optimization.js" (
+    node "!ST_ROOT!\plugins\carrot\light-optimization.js" --restore "!ST_ROOT!"
+    if errorlevel 1 exit /b 1
+)
 echo [步骤] 删除 !ST_ROOT!\plugins\carrot
 rmdir /s /q "!ST_ROOT!\plugins\carrot" 2>nul
 if exist "!ST_ROOT!\plugins\carrot" (
