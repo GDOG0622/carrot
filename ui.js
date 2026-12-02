@@ -347,20 +347,46 @@ export function createUI() {
                         <button id="cip-ext-sound-remove-open" class="menu_button">移除</button>
                     </div>
                 </div>
-                <div class="cip-ext-field">
-                    <small>成功提示音（正常完整输出）</small>
-                    <div class="cip-ext-sound-row">
-                        <select id="cip-ext-sound-success" class="text_pole"></select>
-                        <button class="cip-ext-sound-play menu_button" data-target="cip-ext-sound-success" title="试听">▶</button>
+                <fieldset class="cip-ext-sound-group">
+                    <legend>成功</legend>
+                    <div class="cip-ext-field">
+                        <label for="cip-ext-sound-success">提示音</label>
+                        <div class="cip-ext-sound-row">
+                            <select id="cip-ext-sound-success" class="text_pole"></select>
+                            <button class="cip-ext-sound-play menu_button" data-target="cip-ext-sound-success" title="试听">▶</button>
+                        </div>
                     </div>
-                </div>
-                <div class="cip-ext-field">
-                    <small>失败提示音（空回/截断/报错）</small>
-                    <div class="cip-ext-sound-row">
-                        <select id="cip-ext-sound-fail" class="text_pole"></select>
-                        <button class="cip-ext-sound-play menu_button" data-target="cip-ext-sound-fail" title="试听">▶</button>
+                    <div class="cip-ext-notification-copy">
+                        <label class="cip-ext-field">
+                            <span>推送标题</span>
+                            <input type="text" id="cip-ext-notif-success-title" class="text_pole" placeholder="AI 回复完成">
+                        </label>
+                        <label class="cip-ext-field">
+                            <span>推送正文</span>
+                            <input type="text" id="cip-ext-notif-success-body" class="text_pole" placeholder="可留空">
+                        </label>
                     </div>
-                </div>
+                </fieldset>
+                <fieldset class="cip-ext-sound-group">
+                    <legend>失败</legend>
+                    <div class="cip-ext-field">
+                        <label for="cip-ext-sound-fail">提示音</label>
+                        <div class="cip-ext-sound-row">
+                            <select id="cip-ext-sound-fail" class="text_pole"></select>
+                            <button class="cip-ext-sound-play menu_button" data-target="cip-ext-sound-fail" title="试听">▶</button>
+                        </div>
+                    </div>
+                    <div class="cip-ext-notification-copy">
+                        <label class="cip-ext-field">
+                            <span>推送标题</span>
+                            <input type="text" id="cip-ext-notif-fail-title" class="text_pole" placeholder="AI 回复中断">
+                        </label>
+                        <label class="cip-ext-field">
+                            <span>推送正文</span>
+                            <input type="text" id="cip-ext-notif-fail-body" class="text_pole" placeholder="可留空">
+                        </label>
+                    </div>
+                </fieldset>
                 <div id="cip-ext-sound-status" class="cip-settings-panel-note" role="status"></div>
             </section>
             <section id="cip-settings-sync" class="cip-settings-section">

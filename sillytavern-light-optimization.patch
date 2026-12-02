@@ -1,0 +1,339 @@
+diff --git a/public/script.js b/public/script.js
+index 777a2d59..c133a8f2 100644
+--- a/public/script.js
++++ b/public/script.js
+@@ -133,15 +133,5 @@ import {
+ } from './scripts/bookmarks.js';
+
+-import {
+-    horde_settings,
+-    loadHordeSettings,
+-    generateHorde,
+-    getStatusHorde,
+-    getHordeModels,
+-    adjustHordeGenerationParams,
+-    isHordeGenerationNotAllowed,
+-    MIN_LENGTH,
+-    initHorde,
+-} from './scripts/horde.js';
++import { apiEnabled, disabledApis } from './scripts/carrot-light-optimization.js';
+
+ import {
+@@ -692,4 +682,6 @@ export async function pingServer() {
+
+ //MARK: firstLoadInit
++let horde = { isHordeGenerationNotAllowed: () => false };
++
+ async function firstLoadInit() {
+     try {
+@@ -739,9 +731,13 @@ async function firstLoadInit() {
+     initChatUtilities();
+     initDefaultSlashCommands();
++    if (apiEnabled('koboldhorde')) horde = await import('./scripts/horde.js');
+     initTextGenModels();
+     initOpenAI();
+-    initTextGenSettings();
+-    initKoboldSettings();
+-    initNovelAISettings();
++    if (apiEnabled('textgenerationwebui')) initTextGenSettings();
++    if (apiEnabled('kobold') || apiEnabled('koboldhorde')) initKoboldSettings();
++    if (apiEnabled('novel')) initNovelAISettings();
++    for (const api of disabledApis) {
++        $(`#main_api option[value="${api}"]`).prop('disabled', true).prop('hidden', true);
++    }
+     initSystemPrompts();
+     await initExtensions();
+@@ -766,5 +762,5 @@ async function firstLoadInit() {
+     initMacroAutoComplete();
+     initWorldInfo();
+-    initHorde();
++    if (apiEnabled('koboldhorde')) horde.initHorde();
+     initRossMods();
+     initStats();
+@@ -4073,5 +4069,5 @@ export async function generateRawData({ prompt = '', api = null, instructOverrid
+
+         if (api === 'koboldhorde') {
+-            data = await generateHorde(prompt.toString(), generateData, abortController.signal, false);
++            data = await horde.generateHorde(prompt.toString(), generateData, abortController.signal, false);
+         } else if (api === 'openai') {
+             data = await sendOpenAIRequest('quiet', generateData, abortController.signal, { jsonSchema });
+@@ -4327,5 +4323,5 @@ export async function Generate(type, { automatic_trigger, force_name2, quiet_pro
+     }
+
+-    if (isHordeGenerationNotAllowed()) {
++    if (horde.isHordeGenerationNotAllowed()) {
+         unblockGeneration(type);
+         return Promise.resolve();
+@@ -4575,12 +4571,12 @@ export async function Generate(type, { automatic_trigger, force_name2, quiet_pro
+     // Adjust token limit for Horde
+     let adjustedParams;
+-    if (main_api == 'koboldhorde' && (horde_settings.auto_adjust_context_length || horde_settings.auto_adjust_response_length)) {
++    if (main_api == 'koboldhorde' && (horde.horde_settings.auto_adjust_context_length || horde.horde_settings.auto_adjust_response_length)) {
+         try {
+-            adjustedParams = await adjustHordeGenerationParams(max_context, amount_gen);
++            adjustedParams = await horde.adjustHordeGenerationParams(max_context, amount_gen);
+         } catch {
+             unblockGeneration(type);
+             return Promise.resolve();
+         }
+-        if (horde_settings.auto_adjust_context_length) {
++        if (horde.horde_settings.auto_adjust_context_length) {
+             this_max_context = (adjustedParams.maxContextLength - adjustedParams.maxLength);
+         }
+@@ -5251,7 +5247,7 @@ export async function Generate(type, { automatic_trigger, force_name2, quiet_pro
+         case 'koboldhorde':
+         case 'kobold':
+-            if (main_api == 'koboldhorde' && horde_settings.auto_adjust_response_length) {
++            if (main_api == 'koboldhorde' && horde.horde_settings.auto_adjust_response_length) {
+                 maxLength = Math.min(maxLength, adjustedParams.maxLength);
+-                maxLength = Math.max(maxLength, MIN_LENGTH); // prevent validation errors
++                maxLength = Math.max(maxLength, horde.MIN_LENGTH); // prevent validation errors
+             }
+
+@@ -5267,5 +5263,5 @@ export async function Generate(type, { automatic_trigger, force_name2, quiet_pro
+                 const isHorde = main_api == 'koboldhorde';
+                 const presetSettings = koboldai_settings[koboldai_setting_names[kai_settings.preset_settings]];
+-                const maxContext = (adjustedParams && horde_settings.auto_adjust_context_length) ? adjustedParams.maxContextLength : max_context;
++                const maxContext = (adjustedParams && horde.horde_settings.auto_adjust_context_length) ? adjustedParams.maxContextLength : max_context;
+                 generate_data = getKoboldGenerationData(finalPrompt, presetSettings, maxLength, maxContext, isHorde, type);
+             }
+@@ -6120,5 +6116,5 @@ export async function sendGenerationRequest(type, data, options = {}) {
+
+     if (main_api === 'koboldhorde') {
+-        return await generateHorde(data.prompt, data, abortController.signal, true);
++        return await horde.generateHorde(data.prompt, data, abortController.signal, true);
+     }
+
+@@ -7755,5 +7751,7 @@ export async function openCharacterChat(file_name) {
+
+ export function changeMainAPI(api = null) {
+-    const selectedVal = api ?? $('#main_api').val();
++    const requestedApi = api ?? $('#main_api').val();
++    const selectedVal = apiEnabled(requestedApi) ? requestedApi : 'openai';
++    if (selectedVal !== requestedApi) $('#main_api').val(selectedVal);
+     //console.log(selectedVal);
+     const apiElements = {
+@@ -7863,6 +7861,6 @@ export function changeMainAPI(api = null) {
+
+     if (main_api == 'koboldhorde') {
+-        getStatusHorde();
+-        getHordeModels(true);
++        horde.getStatusHorde();
++        horde.getHordeModels(true);
+     }
+     validateDisabledSamplers();
+@@ -7912,8 +7910,10 @@ function reloadLoop() {
+ ///////////////////////////////////////////
+ export async function getSettings(initLoaderHandle = null) {
+-    const response = await fetch('/api/settings/get', {
++    // A trailing slash keeps this filtered request on SillyTavern's native settings route.
++    const url = disabledApis.length ? '/api/settings/get/' : '/api/settings/get';
++    const response = await fetch(url, {
+         method: 'POST',
+         headers: getRequestHeaders(),
+-        body: JSON.stringify({}),
++        body: JSON.stringify(disabledApis.length ? { carrotDisabledApis: disabledApis } : {}),
+         cache: 'no-cache',
+     });
+@@ -7950,11 +7950,16 @@ export async function getSettings(initLoaderHandle = null) {
+
+         // Kobold
+-        loadKoboldSettings(data, settings.kai_settings ?? settings, settings);
++        if (apiEnabled('kobold') || apiEnabled('koboldhorde')) loadKoboldSettings(data, settings.kai_settings ?? settings, settings);
+
+         // Novel
+-        loadNovelSettings(data, settings.nai_settings ?? settings);
++        if (apiEnabled('novel')) loadNovelSettings(data, settings.nai_settings ?? settings);
+
+         // TextGen
+-        await loadTextGenSettings(data, settings);
++        if (apiEnabled('textgenerationwebui')) {
++            await loadTextGenSettings(data, settings);
++        } else {
++            // Shared extensions can still use their saved server configuration.
++            Object.assign(textgen_settings, settings.textgenerationwebui_settings ?? {});
++        }
+
+         // OpenAI
+@@ -7962,5 +7967,5 @@ export async function getSettings(initLoaderHandle = null) {
+
+         // Horde
+-        loadHordeSettings(settings);
++        if (apiEnabled('koboldhorde')) horde.loadHordeSettings(settings);
+
+         // Load power user settings
+@@ -7998,5 +8003,5 @@ export async function getSettings(initLoaderHandle = null) {
+         }
+
+-        main_api = settings.main_api;
++        main_api = apiEnabled(settings.main_api) ? settings.main_api : 'openai';
+         $('#main_api').val(main_api);
+         $(`#main_api option[value=${main_api}]`).attr('selected', 'true');
+@@ -8079,13 +8084,13 @@ export async function saveSettings(loopCounter = 0) {
+         main_api: main_api,
+         world_info_settings: getWorldInfoSettings(),
+-        textgenerationwebui_settings: textgen_settings,
++        textgenerationwebui_settings: apiEnabled('textgenerationwebui') ? textgen_settings : settings?.textgenerationwebui_settings,
+         swipes: swipes,
+-        horde_settings: horde_settings,
++        horde_settings: apiEnabled('koboldhorde') ? horde.horde_settings : settings?.horde_settings,
+         power_user: power_user,
+         extension_settings: extension_settings,
+         tags: tags,
+         tag_map: tag_map,
+-        nai_settings: nai_settings,
+-        kai_settings: kai_settings,
++        nai_settings: apiEnabled('novel') ? nai_settings : settings?.nai_settings,
++        kai_settings: (apiEnabled('kobold') || apiEnabled('koboldhorde')) ? kai_settings : settings?.kai_settings,
+         oai_settings: oai_settings,
+         background: background_settings,
+@@ -10331,5 +10336,5 @@ export async function swipe(event, direction, { source, repeated, message = chat
+     }
+
+-    if (isHordeGenerationNotAllowed()) {
++    if (horde.isHordeGenerationNotAllowed()) {
+         return unblockGeneration();
+     }
+diff --git a/public/scripts/carrot-light-optimization.js b/public/scripts/carrot-light-optimization.js
+new file mode 100644
+index 00000000..969be521
+--- /dev/null
++++ b/public/scripts/carrot-light-optimization.js
+@@ -0,0 +1,13 @@
++const STORAGE_KEY = 'carrot.tavernDisabledApis.v1';
++const optionalApis = ['textgenerationwebui', 'novel', 'koboldhorde', 'kobold'];
++let saved = [];
++try {
++    const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
++    if (Array.isArray(value)) saved = value;
++} catch {
++    // A blocked or unavailable storage implementation keeps every API enabled.
++}
++
++export const disabledApis = Object.freeze(optionalApis.filter(api => saved.includes(api)));
++export const apiEnabled = api => !disabledApis.includes(api);
++window.carrotLightOptimization = Object.freeze({ storageKey: STORAGE_KEY, disabledApis });
+diff --git a/public/scripts/nai-settings.js b/public/scripts/nai-settings.js
+index fa10c37c..a09fdd9b 100644
+--- a/public/scripts/nai-settings.js
++++ b/public/scripts/nai-settings.js
+@@ -832,15 +832,4 @@ export function parseNovelAILogprobs(data) {
+ }
+
+-$('#nai_preamble_textarea').on('input', function () {
+-    nai_settings.preamble = String($('#nai_preamble_textarea').val());
+-    saveSettingsDebounced();
+-});
+-
+-$('#nai_preamble_restore').on('click', function () {
+-    nai_settings.preamble = default_preamble;
+-    $('#nai_preamble_textarea').val(nai_settings.preamble);
+-    saveSettingsDebounced();
+-});
+-
+ export async function getStatusNovel() {
+     try {
+@@ -860,4 +849,15 @@ export async function getStatusNovel() {
+
+ export function initNovelAISettings() {
++    $('#nai_preamble_textarea').on('input', function () {
++        nai_settings.preamble = String($('#nai_preamble_textarea').val());
++        saveSettingsDebounced();
++    });
++
++    $('#nai_preamble_restore').on('click', function () {
++        nai_settings.preamble = default_preamble;
++        $('#nai_preamble_textarea').val(nai_settings.preamble);
++        saveSettingsDebounced();
++    });
++
+     sliders.forEach(slider => {
+         $(document).on('input', slider.sliderId, function () {
+diff --git a/public/scripts/textgen-models.js b/public/scripts/textgen-models.js
+index 85a7eefe..6ddc60e4 100644
+--- a/public/scripts/textgen-models.js
++++ b/public/scripts/textgen-models.js
+@@ -1,2 +1,3 @@
++import { apiEnabled } from './carrot-light-optimization.js';
+ import { DOMPurify } from '../lib.js';
+ import { isMobile } from './RossAscends-mods.js';
+@@ -1386,18 +1387,20 @@ export function getCurrentDreamGenModelTokenizer() {
+
+ export function initTextGenModels() {
+-    $('#mancer_model').on('change', onMancerModelSelect);
+-    $('#model_togetherai_select').on('change', onTogetherModelSelect);
+-    $('#model_infermaticai_select').on('change', onInfermaticAIModelSelect);
+-    $('#model_dreamgen_select').on('change', onDreamGenModelSelect);
+-    $('#ollama_model').on('change', onOllamaModelSelect);
+-    $('#openrouter_model').on('change', onOpenRouterModelSelect);
+-    $('#ollama_download_model').on('click', downloadOllamaModel);
+-    $('#vllm_model').on('change', onVllmModelSelect);
+-    $('#aphrodite_model').on('change', onAphroditeModelSelect);
+-    $('#tabby_download_model').on('click', downloadTabbyModel);
+-    $('#tabby_model').on('change', onTabbyModelSelect);
+-    $('#llamacpp_model').on('change', onLlamaCppModelSelect);
+-    $('#generic_model_select').on('change', onGenericModelSelect);
+-    $('#featherless_model').on('change', () => onFeatherlessModelSelect(String($('#featherless_model').val())));
++    if (apiEnabled('textgenerationwebui')) {
++        $('#mancer_model').on('change', onMancerModelSelect);
++        $('#model_togetherai_select').on('change', onTogetherModelSelect);
++        $('#model_infermaticai_select').on('change', onInfermaticAIModelSelect);
++        $('#model_dreamgen_select').on('change', onDreamGenModelSelect);
++        $('#ollama_model').on('change', onOllamaModelSelect);
++        $('#openrouter_model').on('change', onOpenRouterModelSelect);
++        $('#ollama_download_model').on('click', downloadOllamaModel);
++        $('#vllm_model').on('change', onVllmModelSelect);
++        $('#aphrodite_model').on('change', onAphroditeModelSelect);
++        $('#tabby_download_model').on('click', downloadTabbyModel);
++        $('#tabby_model').on('change', onTabbyModelSelect);
++        $('#llamacpp_model').on('change', onLlamaCppModelSelect);
++        $('#generic_model_select').on('change', onGenericModelSelect);
++        $('#featherless_model').on('change', () => onFeatherlessModelSelect(String($('#featherless_model').val())));
++    }
+
+     const providersSelect = $('.openrouter_providers');
+@@ -1417,5 +1420,5 @@ export function initTextGenModels() {
+     }
+
+-    if (!isMobile()) {
++    if (!isMobile() && apiEnabled('textgenerationwebui')) {
+         $('#mancer_model').select2({
+             placeholder: t`Select a model`,
+@@ -1495,4 +1498,7 @@ export function initTextGenModels() {
+             templateResult: getAphroditeModelTemplate,
+         });
++    }
++
++    if (!isMobile()) {
+         $('.openrouter_quantizations').select2({
+             closeOnSelect: false,
+diff --git a/src/endpoints/settings.js b/src/endpoints/settings.js
+index 3892ad2d..4e14fd89 100644
+--- a/src/endpoints/settings.js
++++ b/src/endpoints/settings.js
+@@ -226,7 +226,10 @@ router.post('/get', (request, response) => {
+     }
+
++    const disabled = Array.isArray(request.body?.carrotDisabledApis) ? request.body.carrotDisabledApis : [];
++    const empty = { fileContents: [], fileNames: [] };
++
+     // NovelAI Settings
+     const { fileContents: novelai_settings, fileNames: novelai_setting_names }
+-        = readPresetsFromDirectory(request.user.directories.novelAI_Settings, {
++        = disabled.includes('novel') ? empty : readPresetsFromDirectory(request.user.directories.novelAI_Settings, {
+             sortFunction: sortByName(request.user.directories.novelAI_Settings),
+             removeFileExtension: true,
+@@ -241,5 +244,5 @@ router.post('/get', (request, response) => {
+     // TextGenerationWebUI Settings
+     const { fileContents: textgenerationwebui_presets, fileNames: textgenerationwebui_preset_names }
+-        = readPresetsFromDirectory(request.user.directories.textGen_Settings, {
++        = disabled.includes('textgenerationwebui') ? empty : readPresetsFromDirectory(request.user.directories.textGen_Settings, {
+             sortFunction: sortByName(request.user.directories.textGen_Settings), removeFileExtension: true,
+         });
+@@ -247,5 +250,5 @@ router.post('/get', (request, response) => {
+     //Kobold
+     const { fileContents: koboldai_settings, fileNames: koboldai_setting_names }
+-        = readPresetsFromDirectory(request.user.directories.koboldAI_Settings, {
++        = disabled.includes('kobold') && disabled.includes('koboldhorde') ? empty : readPresetsFromDirectory(request.user.directories.koboldAI_Settings, {
+             sortFunction: sortByName(request.user.directories.koboldAI_Settings), removeFileExtension: true,
+         });

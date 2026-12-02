@@ -1570,6 +1570,10 @@ emoji-picker {
     flex: 1 1 0;
 }
 
+#cip-extension-container .cip-ext-nav {
+    flex-wrap: wrap;
+}
+
 #cip-extension-container .cip-ext-field input,
 #cip-extension-container .cip-ext-field select {
     min-width: 0;
@@ -1657,6 +1661,25 @@ emoji-picker {
 
 :is(#cip-settings-font, #cip-settings-sound) .cip-settings-panel-note {
     color: var(--cip-text-color);
+}
+
+#cip-settings-sound .cip-ext-sound-group {
+    min-inline-size: 0;
+    margin: 0 0 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--cip-border-color);
+    border-radius: 8px;
+}
+
+#cip-settings-sound .cip-ext-notification-copy {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+#cip-settings-sound .cip-ext-notification-copy .cip-ext-field {
+    min-width: 0;
+    margin-bottom: 0;
 }
 
 .cip-popup-font-content {

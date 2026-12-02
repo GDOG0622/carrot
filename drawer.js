@@ -696,6 +696,7 @@ export function injectExtensionDrawer({
                 <div class="cip-ext-nav">
                     <button class="cip-ext-nav-btn menu_button" data-cip-tab="main">主要</button>
                     <button class="cip-ext-nav-btn menu_button" data-cip-tab="notifications">通知</button>
+                    <button class="cip-ext-nav-btn menu_button" data-cip-tab="optimization">酒馆轻优化</button>
                     <button class="cip-ext-nav-btn menu_button" data-cip-tab="api">API</button>
                     <button class="cip-ext-nav-btn menu_button" data-cip-tab="message">消息</button>
                 </div>
@@ -765,17 +766,12 @@ export function injectExtensionDrawer({
                             后台生成适用于普通单聊的聊天补全，需要同步 Carrot 后端。开启后端推送后，手机离开页面也能收到完成或中断通知。iOS 需 16.4+，请从主屏幕图标打开酒馆后开启 Web Push。
                         </div>
                     </div>
-                    <div class="cip-ext-field">
-                        <small>成功推送文案</small>
-                        <input type="text" id="cip-ext-notif-success-title" class="text_pole" placeholder="推送标题（默认：AI 回复完成）" value="${s.notifSuccessTitle || ''}">
-                        <input type="text" id="cip-ext-notif-success-body" class="text_pole" placeholder="推送正文（可留空）" value="${s.notifSuccessBody || ''}">
-                    </div>
-                    <div class="cip-ext-field">
-                        <small>失败推送文案</small>
-                        <input type="text" id="cip-ext-notif-fail-title" class="text_pole" placeholder="推送标题（默认：AI 回复中断）" value="${s.notifFailTitle || ''}">
-                        <input type="text" id="cip-ext-notif-fail-body" class="text_pole" placeholder="推送正文（可留空）" value="${s.notifFailBody || ''}">
-                    </div>
                     <div id="cip-ext-notif-status" class="cip-ext-status" role="status"></div>
+                </div>
+                <div id="cip-ext-pane-optimization" class="cip-ext-pane" style="display:none;">
+                    <p>取消勾选后，下次打开酒馆时跳过该接口的初始化及专属预设。聊天补全始终启用。</p>
+                    <div class="cip-ext-checkboxes" id="cip-ext-optimization-apis"></div>
+                    <div id="cip-ext-optimization-status" class="cip-ext-status" role="status"></div>
                 </div>
                 <div id="cip-ext-pane-api" class="cip-ext-pane" style="display:none;">
 
@@ -923,9 +919,68 @@ export function injectExtensionDrawer({
     });
 
     bindNotificationPane(wrapper.querySelector('#cip-ext-pane-notifications'), s);
+    bindOptimizationPane(wrapper.querySelector('#cip-ext-pane-optimization'));
 
     bindSyncPane();
     initNotificationSounds(backgroundChatHandlesNotification);
+}
+
+function bindOptimizationPane(panel) {
+    const list = panel.querySelector('#cip-ext-optimization-apis');
+    const status = panel.querySelector('#cip-ext-optimization-status');
+    const host = window.carrotLightOptimization;
+    const labels = new Map([
+        ['textgenerationwebui', '文本补全'],
+        ['novel', 'NovelAI'],
+        ['koboldhorde', 'AI Horde'],
+        ['kobold', 'KoboldAI Classic'],
+    ]);
+    const apiOptions = document.getElementById('main_api')?.options;
+    if (apiOptions) {
+        for (const option of apiOptions) {
+            if (labels.has(option.value)) labels.set(option.value, option.textContent.trim() || labels.get(option.value));
+        }
+    }
+    const saved = new Set(host?.disabledApis || []);
+    if (host) {
+        try {
+            const value = JSON.parse(localStorage.getItem(host.storageKey) || '[]');
+            if (Array.isArray(value)) {
+                saved.clear();
+                for (const api of value) if (labels.has(api)) saved.add(api);
+            }
+        } catch {
+            status.textContent = '无法读取本机的 API 开关。';
+        }
+    } else {
+        status.textContent = '此酒馆尚未安装启动补丁。';
+    }
+
+    const controls = [...labels].map(([api, name]) => {
+        const label = document.createElement('label');
+        label.className = 'cip-ext-label checkbox_label';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = api;
+        input.checked = !saved.has(api);
+        input.disabled = !host;
+        label.append(input, document.createTextNode(name));
+        list.append(label);
+        return input;
+    });
+    list.addEventListener('change', () => {
+        const disabled = controls.filter(input => !input.checked).map(input => input.value);
+        try {
+            localStorage.setItem(host.storageKey, JSON.stringify(disabled));
+        } catch {
+            for (const input of controls) input.checked = !saved.has(input.value);
+            status.textContent = '无法保存本机的 API 开关。';
+            return;
+        }
+        saved.clear();
+        for (const api of disabled) saved.add(api);
+        status.textContent = '已保存，下次打开酒馆生效。';
+    });
 }
 
 export function initGearPreferences(panel) {
@@ -1055,6 +1110,20 @@ function bindSoundPane(wrapper, s) {
         soundFailSelect.value = s.notifFail || '';
     }
     refreshSoundSelects();
+    for (const [id, key] of [
+        ['success-title', 'notifSuccessTitle'],
+        ['success-body', 'notifSuccessBody'],
+        ['fail-title', 'notifFailTitle'],
+        ['fail-body', 'notifFailBody'],
+    ]) {
+        const input = wrapper.querySelector('#cip-ext-notif-' + id);
+        if (!input) continue;
+        input.value = s[key] ?? '';
+        input.addEventListener('change', () => {
+            getSettings()[key] = input.value.trim();
+            saveSettings();
+        });
+    }
 
     soundAddOpenBtn?.addEventListener('click', async (e) => {
         e.stopPropagation();
@@ -1128,10 +1197,6 @@ function bindNotificationPane(wrapper, s) {
     const notifTestFailBtn = wrapper.querySelector('#cip-ext-notif-test-fail');
     const notifPopupEnabledCb = wrapper.querySelector('#cip-ext-notif-popup-enabled');
     const backgroundChatCb = wrapper.querySelector('#cip-ext-background-chat');
-    const notifSuccessTitleInput = wrapper.querySelector('#cip-ext-notif-success-title');
-    const notifSuccessBodyInput = wrapper.querySelector('#cip-ext-notif-success-body');
-    const notifFailTitleInput = wrapper.querySelector('#cip-ext-notif-fail-title');
-    const notifFailBodyInput = wrapper.querySelector('#cip-ext-notif-fail-body');
 
     const refreshPermStatus = () => {
         if (notifPermStatus) notifPermStatus.textContent = getNotifPermStatus();
@@ -1284,22 +1349,6 @@ function bindNotificationPane(wrapper, s) {
         }
     });
 
-    notifSuccessTitleInput?.addEventListener('change', () => {
-        s.notifSuccessTitle = notifSuccessTitleInput.value.trim();
-        saveSettings();
-    });
-    notifSuccessBodyInput?.addEventListener('change', () => {
-        s.notifSuccessBody = notifSuccessBodyInput.value.trim();
-        saveSettings();
-    });
-    notifFailTitleInput?.addEventListener('change', () => {
-        s.notifFailTitle = notifFailTitleInput.value.trim();
-        saveSettings();
-    });
-    notifFailBodyInput?.addEventListener('change', () => {
-        s.notifFailBody = notifFailBodyInput.value.trim();
-        saveSettings();
-    });
 }
 
 function bindSyncPane() {

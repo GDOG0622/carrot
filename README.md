@@ -4,7 +4,7 @@
 
 前端扩展 + 可选的酒馆后端 plugin 两部分组成。只装前端也能用大部分功能；装上后端可以额外获得链接解析、图片中转、语音转文字、Web Push、角色主动发消息等能力。
 
-> 当前版本：前端 `8.0.65` / 后端 `8.0.55`
+> 当前版本：前端 `8.0.66` / 后端 `8.0.55`
 
 ---
 
@@ -54,9 +54,22 @@
 - **全局字体**：从悬浮面板的「齿轮 → 字体」打开，支持 `@import` 的字体 CSS 和 `.woff2 / .woff / .ttf / .otf` 直链，单条添加或批量粘贴；可单独覆盖消息区的字号、粗细、行间距、段间距、字间距
 - **拼豆挂件**：在扩展内画一张像素拼豆图，熨烫定型后挂在消息气泡角上，位置 / 大小 / 旋转 / 动效都能调，半透明的豆子会做成磨砂玻璃效果
 
+### 酒馆轻优化
+
+在扩展设置的「酒馆轻优化」页，按浏览器选择要加载的 API 类型。选项默认全开。取消后，下次打开酒馆会跳过对应的初始化和专属预设。AI Horde 关闭时，浏览器也会跳过它的脚本。聊天补全始终可用，关闭当前 API 后，酒馆会切换到聊天补全。
+
+这项功能需要在 SillyTavern 1.19.0 的提交 `06bde939fb1e9c4c8d8641d810f0a916b5bce127` 上安装与 Carrot 一起提供的 [启动补丁](sillytavern-light-optimization.patch)。在 SillyTavern 仓库根目录执行以下命令，将补丁路径换成实际路径。检查通过后再应用补丁并重启酒馆。
+
+```sh
+git apply --check /path/to/carrot/sillytavern-light-optimization.patch
+git apply /path/to/carrot/sillytavern-light-optimization.patch
+```
+
+可在同一位置执行 `git apply --reverse /path/to/carrot/sillytavern-light-optimization.patch` 并重启酒馆来还原补丁。升级酒馆前先还原，以便 Git 拉取新版。若只想临时恢复全部接口，在「酒馆轻优化」中重新勾选，刷新网页即可。
+
 ### 通知
 
-- 在悬浮面板的「齿轮 → 提示音」设置和试听成功、失败音效
+- 在悬浮面板的「齿轮 → 提示音」分别设置成功、失败的提示音和推送标题、正文，并可试听
 - 页面在后台时弹系统通知，文案可自定义
 - 开启「聊天切到后台后继续生成」后，普通单聊的聊天补全请求交由 Carrot 后端处理。服务器收到请求后，手机切到其他 App、锁屏或断开连接，生成仍可继续。回到同一浏览器和聊天时可恢复回复。
 - **Web Push** 支持主动消息和后台生成结果。需要 HTTPS 域名和后端，iOS 需 16.4+，从主屏幕图标打开酒馆后开启。
@@ -152,7 +165,7 @@ bash plugin/install/install.sh
 script.js            主入口与编排
 config.js            配置读写（存在 extension_settings.carrot）
 ui.js                面板 DOM
-drawer.js            酒馆扩展设置抽屉（主要 / 通知 / API / 消息）和齿轮设置绑定
+drawer.js            酒馆扩展设置抽屉（主要 / 通知 / 酒馆轻优化 / API / 消息）和齿轮设置绑定
 format-renderer.js   聊天消息美化渲染
 stickers.js          表情包替换
 unsplash.js          关键词配图
