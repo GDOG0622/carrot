@@ -91,6 +91,8 @@ export function createUI() {
                 <button class="cip-settings-tab" data-target="avatar">头像</button>
                 <button class="cip-settings-tab" data-target="qqr">QQ人</button>
                 <button class="cip-settings-tab" data-target="bubble">气泡</button>
+                <button class="cip-settings-tab" data-target="font">字体</button>
+                <button class="cip-settings-tab" data-target="sound">提示音</button>
                 <button class="cip-settings-tab" data-target="sync">同步</button>
             </nav>
         </div>
@@ -293,6 +295,73 @@ export function createUI() {
                     </details>
                     <div id="cip-bubble-status" class="cip-settings-panel-note"></div>
                 </div>
+            </section>
+            <section id="cip-settings-font" class="cip-settings-section">
+                <div class="cip-ext-field">
+                    <small>添加/移除全局字体</small>
+                    <div class="cip-ext-font-manage">
+                        <button id="cip-ext-font-add-open" class="menu_button">添加</button>
+                        <button id="cip-ext-font-remove-open" class="menu_button">移除</button>
+                    </div>
+                </div>
+                <div class="cip-ext-field">
+                    <small>选择字体后点击应用，会覆盖酒馆全局字体</small>
+                    <div class="cip-ext-font-row">
+                        <select id="cip-ext-font-active" class="text_pole"></select>
+                        <button id="cip-ext-font-apply" class="menu_button">应用</button>
+                    </div>
+                    <div class="cip-ext-font-message-row">
+                        <label>
+                            <span>message 字体大小</span>
+                            <input type="number" id="cip-ext-message-font-size" class="text_pole" min="8" max="96" step="1" placeholder="px">
+                        </label>
+                        <label>
+                            <span>message 字体粗细</span>
+                            <input type="number" id="cip-ext-message-font-weight" class="text_pole" min="100" max="1000" step="50" placeholder="400">
+                        </label>
+                    </div>
+                    <div class="cip-ext-font-message-row">
+                        <label>
+                            <span>message 行间距</span>
+                            <input type="number" id="cip-ext-message-line-height" class="text_pole" min="0.8" max="4" step="0.05" placeholder="1.5">
+                        </label>
+                        <label>
+                            <span>message 段间距</span>
+                            <input type="number" id="cip-ext-message-paragraph-spacing" class="text_pole" min="0" max="96" step="1" placeholder="px">
+                        </label>
+                    </div>
+                    <div class="cip-ext-font-message-row">
+                        <label>
+                            <span>message 字间距</span>
+                            <input type="number" id="cip-ext-message-letter-spacing" class="text_pole" min="-5" max="20" step="0.1" placeholder="px">
+                        </label>
+                    </div>
+                </div>
+                <div id="cip-ext-font-status" class="cip-settings-panel-note" role="status"></div>
+            </section>
+            <section id="cip-settings-sound" class="cip-settings-section">
+                <div class="cip-ext-field">
+                    <small>添加/移除提示音</small>
+                    <div class="cip-ext-sound-manage">
+                        <button id="cip-ext-sound-add-open" class="menu_button">添加</button>
+                        <button id="cip-ext-sound-remove-open" class="menu_button">移除</button>
+                    </div>
+                </div>
+                <div class="cip-ext-field">
+                    <small>成功提示音（正常完整输出）</small>
+                    <div class="cip-ext-sound-row">
+                        <select id="cip-ext-sound-success" class="text_pole"></select>
+                        <button class="cip-ext-sound-play menu_button" data-target="cip-ext-sound-success" title="试听">▶</button>
+                    </div>
+                </div>
+                <div class="cip-ext-field">
+                    <small>失败提示音（空回/截断/报错）</small>
+                    <div class="cip-ext-sound-row">
+                        <select id="cip-ext-sound-fail" class="text_pole"></select>
+                        <button class="cip-ext-sound-play menu_button" data-target="cip-ext-sound-fail" title="试听">▶</button>
+                    </div>
+                </div>
+                <div id="cip-ext-sound-status" class="cip-settings-panel-note" role="status"></div>
             </section>
             <section id="cip-settings-sync" class="cip-settings-section">
                 <p class="cip-settings-panel-note">导出/导入扩展全部配置（主题、头像、头像框、QQ人、表情包、提示音、字体、Unsplash、美化渲染等）</p>

@@ -3,7 +3,7 @@
     if (document.getElementById('cip-carrot-button')) return;
 
     // v8.0: 给所有动态 import 加版本号，每次发版改一下，强制浏览器更新
-    const V = 'v=8.0.63';
+    const V = 'v=8.0.65';
 
     // v8.0.50: 模块并发加载。以前是 15 个 `await import` 串成一条链，每个都要等上一个
     // 下载+执行完才发起下一个请求 —— 手机连远程酒馆时光排队就能耗掉一两秒。
@@ -28,7 +28,7 @@
 
     const [
         { createUI },
-        { injectExtensionDrawer },
+        { injectExtensionDrawer, initGearPreferences },
         {
             buildStickerLookup,
             replaceStickerPlaceholders: replaceStickerPlaceholdersCore,
@@ -1464,7 +1464,13 @@
         loadButtonPosition();
         applyFloatIcon(carrotButton);
         applyFloatVisibility(carrotButton);
+        let backgroundChatHandlesNotification = () => false;
+        import(`./background-chat.js?${V}`).then(({ initBackgroundChat }) => {
+            backgroundChatHandlesNotification = initBackgroundChat(getSettings);
+        }).catch(error => console.warn('[carrot] 无法加载后台生成', error.message));
+        initGearPreferences(settingsPanelEl);
         injectExtensionDrawer({
+            backgroundChatHandlesNotification: () => backgroundChatHandlesNotification(),
             carrotButton,
             floatVisible,
             floatIconUrl,

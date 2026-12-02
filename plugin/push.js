@@ -76,7 +76,7 @@ function subscribe(req, res) {
         return res.status(400).json({ ok: false, error: '订阅数据不完整' });
     }
     let subs = loadSubs().filter((item) => item.endpoint !== sub.endpoint);
-    subs.push({ endpoint: sub.endpoint, keys: sub.keys, addedAt: Date.now() });
+    subs.push({ endpoint: sub.endpoint, keys: sub.keys, addedAt: Date.now(), user: req.user?.profile?.handle });
     if (subs.length > MAX_SUBS) {
         subs.sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
         subs = subs.slice(subs.length - MAX_SUBS);
@@ -104,8 +104,12 @@ async function sendToAllSubscriptions(payload) {
         ...(!local.ok && !web.sent ? { error: local.error } : {}) };
 }
 
-async function sendWebSubscriptions(payload) {
-    const subs = loadSubs();
+async function sendBackgroundNotification(user, local, payload) {
+    if (local) return sendLocal(payload);
+    return sendWebSubscriptions(payload, loadSubs().filter(sub => sub.user === user));
+}
+
+async function sendWebSubscriptions(payload, subs = loadSubs()) {
     if (!subs.length) {
         return { ok: false, sent: 0, error: '没有已订阅的设备，请先在通知设置里开启后端推送' };
     }
@@ -131,7 +135,7 @@ async function sendWebSubscriptions(payload) {
         }
     });
     if (dead.size) {
-        saveSubs(subs.filter((sub) => !dead.has(sub.endpoint)));
+        saveSubs(loadSubs().filter(sub => !dead.has(sub.endpoint)));
     }
     return { ok: true, sent, failed: subs.length - sent, removed: dead.size };
 }
@@ -154,4 +158,5 @@ module.exports = {
     unsubscribe,
     notify,
     sendToAllSubscriptions,
+    sendBackgroundNotification,
 };

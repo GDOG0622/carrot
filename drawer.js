@@ -8,13 +8,8 @@ import {
 import { POPUP_RESULT, POPUP_TYPE, Popup } from '/scripts/popup.js';
 import { rewriteCatboxUrl } from './catbox-proxy.js';
 
-// --- 后台保活 ---
-const SILENT_AUDIO_SRC = 'data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-let _keepAliveAudio = null;
-let _keepAliveUnlockBound = false;
 let _notificationSoundsInited = false;
 const _soundAudioCache = new Map();
-const KEEP_ALIVE_AUDIO_SRC = new URL('./silence.m4a', import.meta.url).href;
 const GLOBAL_FONT_STYLE_ID = 'cip-global-font-style';
 
 function escapeHtml(value) {
@@ -272,97 +267,6 @@ function applyGlobalFont(fontName = getSettings().activeGlobalFont) {
     return !!css || hasMetric;
 }
 
-function getOrCreateKeepAliveAudio() {
-    if (_keepAliveAudio) return _keepAliveAudio;
-    const audio = document.getElementById('cip-keep-alive-audio') || document.createElement('audio');
-    audio.id = 'cip-keep-alive-audio';
-    audio.src = KEEP_ALIVE_AUDIO_SRC;
-    audio.loop = true;
-    audio.autoplay = false;
-    audio.preload = 'auto';
-    audio.controls = true;
-    audio.playsInline = true;
-    audio.setAttribute('playsinline', '');
-    audio.setAttribute('webkit-playsinline', '');
-    audio.style.position = '';
-    audio.style.width = '100%';
-    audio.style.height = '';
-    audio.style.opacity = '';
-    audio.style.pointerEvents = '';
-    audio.style.left = '';
-    audio.style.bottom = '';
-    if (!audio.parentElement) {
-        document.body.appendChild(audio);
-    }
-    _keepAliveAudio = audio;
-    return audio;
-}
-
-function tryPlayKeepAlive() {
-    const audio = getOrCreateKeepAliveAudio();
-    return audio.play().catch((error) => {
-        console.warn('Carrot: keep-alive audio play failed', error);
-        return false;
-    });
-}
-
-function startKeepAlive() {
-    if (!_keepAliveUnlockBound) {
-        const unlock = () => {
-            if (!getSettings().notifKeepAlive) return;
-            tryPlayKeepAlive();
-        };
-        document.addEventListener('pointerdown', unlock, { passive: true });
-        document.addEventListener('touchend', unlock, { passive: true });
-        document.addEventListener('click', unlock, { passive: true });
-        document.addEventListener('visibilitychange', unlock, { passive: true });
-        window.addEventListener('pageshow', unlock, { passive: true });
-        _keepAliveUnlockBound = true;
-    }
-    return;
-    if (_keepAliveCtx) return;
-    try {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        _keepAliveCtx = new AC();
-    } catch (e) {
-        console.warn('胡萝卜插件：后台保活启动失败', e);
-        return;
-    }
-    const launchLoop = () => {
-        if (!_keepAliveCtx || _keepAliveSource) return;
-        try {
-            const buf = _keepAliveCtx.createBuffer(1, _keepAliveCtx.sampleRate, _keepAliveCtx.sampleRate);
-            _keepAliveSource = _keepAliveCtx.createBufferSource();
-            _keepAliveSource.buffer = buf;
-            _keepAliveSource.loop = true;
-            _keepAliveSource.connect(_keepAliveCtx.destination);
-            _keepAliveSource.start();
-        } catch (e) {
-            console.warn('胡萝卜插件：静音循环启动失败', e);
-        }
-    };
-    if (_keepAliveCtx.state === 'running') {
-        launchLoop();
-    } else {
-        const onInteraction = () => {
-            _keepAliveCtx?.resume().then(launchLoop).catch(() => {});
-        };
-        document.addEventListener('click', onInteraction, { once: true });
-        document.addEventListener('touchend', onInteraction, { once: true });
-    }
-}
-
-function stopKeepAlive() {
-    try { _keepAliveAudio?.pause(); } catch (e) {}
-    _keepAliveAudio = null;
-    return;
-    try { _keepAliveSource?.stop(); } catch (e) {}
-    try { _keepAliveCtx?.close(); } catch (e) {}
-    _keepAliveCtx = null;
-    _keepAliveSource = null;
-}
-
 // --- 系统通知 ---
 function getNotifPermStatus() {
     if (!('Notification' in window)) return '不支持';
@@ -601,9 +505,6 @@ async function playSound(name) {
     } catch (error) {
         console.warn('Carrot: notification sound play failed', error);
         _soundAudioCache.delete(name);
-        if (getSettings().notifKeepAlive) {
-            await tryPlayKeepAlive();
-        }
     }
     try {
         const audio = new Audio(url);
@@ -617,7 +518,7 @@ async function playSound(name) {
 }
 
 // --- 事件绑定（只执行一次）---
-function initNotificationSounds() {
+function initNotificationSounds(backgroundChatHandlesNotification) {
     if (_notificationSoundsInited) return;
     _notificationSoundsInited = true;
     import('/scripts/events.js').then((eventsModule) => {
@@ -660,23 +561,23 @@ function initNotificationSounds() {
                     .catch(() => {});
             }
         };
-        const playSuccess = () => {
+        const playSuccess = (serverNotifies = false) => {
             const s = getSettings();
             if (run.played) return;
             run.played = true;
             if (s.notifSuccess) {
                 playSound(s.notifSuccess);
             }
-            notifyUser(s.notifSuccessTitle || 'AI 回复完成', s.notifSuccessBody || '');
+            if (!serverNotifies) notifyUser(s.notifSuccessTitle || 'AI 回复完成', s.notifSuccessBody || '');
         };
-        const playFail = () => {
+        const playFail = (serverNotifies = false) => {
             const s = getSettings();
             if (run.played) return;
             run.played = true;
             if (s.notifFail) {
                 playSound(s.notifFail);
             }
-            notifyUser(s.notifFailTitle || 'AI 回复中断', s.notifFailBody || '');
+            if (!serverNotifies) notifyUser(s.notifFailTitle || 'AI 回复中断', s.notifFailBody || '');
         };
         const markFailed = () => {
             if (!run.active) return;
@@ -735,20 +636,22 @@ function initNotificationSounds() {
             es.on(evTypes.GENERATION_STOPPED, () => {
                 if (!run.active) return;
                 markFailed();
+                const serverNotifies = backgroundChatHandlesNotification();
                 setTimeout(() => {
                     if (!run.active || run.played) return;
-                    playFail();
+                    playFail(serverNotifies);
                     run.active = false;
                 }, 300);
             });
             es.on(evTypes.GENERATION_ENDED, () => {
+                const serverNotifies = backgroundChatHandlesNotification();
                 setTimeout(() => {
                     if (run.active && !run.played) {
                         const hasRecentError = run.failed || (Date.now() - run.lastErrorAt < 2000);
                         if (hasRecentError) {
-                            playFail();
+                            playFail(serverNotifies);
                         } else {
-                            playSuccess();
+                            playSuccess(serverNotifies);
                         }
                     }
                     run.active = false;
@@ -759,6 +662,7 @@ function initNotificationSounds() {
     }).catch(() => {});
 }
 export function injectExtensionDrawer({
+    backgroundChatHandlesNotification = () => false,
     carrotButton,
     floatVisible,
     floatIconUrl,
@@ -791,8 +695,7 @@ export function injectExtensionDrawer({
             <div class="inline-drawer-content">
                 <div class="cip-ext-nav">
                     <button class="cip-ext-nav-btn menu_button" data-cip-tab="main">主要</button>
-                    <button class="cip-ext-nav-btn menu_button" data-cip-tab="prompt">提示</button>
-                    <button class="cip-ext-nav-btn menu_button" data-cip-tab="font">字体</button>
+                    <button class="cip-ext-nav-btn menu_button" data-cip-tab="notifications">通知</button>
                     <button class="cip-ext-nav-btn menu_button" data-cip-tab="api">API</button>
                     <button class="cip-ext-nav-btn menu_button" data-cip-tab="message">消息</button>
                 </div>
@@ -831,30 +734,7 @@ export function injectExtensionDrawer({
                         <output id="cip-ext-float-opacity-value">${Number(floatOpacity).toFixed(2)}</output>
                     </div>
                 </div>
-                <div id="cip-ext-pane-prompt" class="cip-ext-pane" style="display:none;">
-                    <div class="cip-ext-field">
-                        <small>添加/移除提示音</small>
-                        <div class="cip-ext-sound-manage">
-                            <button id="cip-ext-sound-add-open" class="menu_button">添加</button>
-                            <button id="cip-ext-sound-remove-open" class="menu_button">移除</button>
-                        </div>
-                    </div>
-                    <div class="cip-ext-field">
-                        <small>成功提示音（正常完整输出）</small>
-                        <div class="cip-ext-sound-row">
-                            <select id="cip-ext-sound-success" class="text_pole"></select>
-                            <button class="cip-ext-sound-play menu_button" data-target="cip-ext-sound-success" title="试听">▶</button>
-                        </div>
-                    </div>
-                    <div class="cip-ext-field">
-                        <small>失败提示音（空回/截断/报错）</small>
-                        <div class="cip-ext-sound-row">
-                            <select id="cip-ext-sound-fail" class="text_pole"></select>
-                            <button class="cip-ext-sound-play menu_button" data-target="cip-ext-sound-fail" title="试听">▶</button>
-                        </div>
-                    </div>
-                    <div id="cip-ext-sound-status" class="cip-ext-status"></div>
-                    <hr class="cip-ext-divider">
+                <div id="cip-ext-pane-notifications" class="cip-ext-pane" style="display:none;">
                     <div class="cip-ext-field">
                         <small>系统通知推送 <span id="cip-ext-notif-perm-status" class="cip-ext-notif-perm-label"></span></small>
                         <div class="cip-ext-notif-perm-row">
@@ -869,12 +749,12 @@ export function injectExtensionDrawer({
                             <span>后台时弹出系统通知</span>
                         </label>
                         <label class="cip-ext-label checkbox_label">
-                            <input type="checkbox" id="cip-ext-notif-keep-alive" ${s.notifKeepAlive ? 'checked' : ''}>
-                            <span>后台保活（后台也播放声音）</span>
+                            <input type="checkbox" id="cip-ext-background-chat" ${s.backgroundChat ? 'checked' : ''}>
+                            <span>聊天切到后台后继续生成</span>
                         </label>
                         <label class="cip-ext-label checkbox_label">
                             <input type="checkbox" id="cip-ext-notif-webpush" ${s.notifWebPush ? 'checked' : ''}>
-                            <span id="cip-ext-notif-webpush-label">后端推送（Web Push，浏览器被杀后仍可送达）</span>
+                            <span id="cip-ext-notif-webpush-label">后端推送（Web Push）</span>
                         </label>
                     </div>
                     <div class="cip-ext-field">
@@ -882,7 +762,7 @@ export function injectExtensionDrawer({
                             <button id="cip-ext-notif-webpush-test" class="menu_button">测试后端推送</button>
                         </div>
                         <div id="cip-ext-notif-webpush-help" style="font-size:.78em;color:#888;margin-top:.3em;line-height:1.5;">
-                            由 carrot 后端经系统推送通道送达，需要 HTTPS 域名下开启一次。iOS 需 16.4+ 且先「分享 → 添加到主屏幕」，从主屏幕图标打开酒馆后再开启。可与「后台时弹出系统通知」同开，自动去重：本地通知优先，弹不出来时后端推送兜底。
+                            后台生成适用于普通单聊的聊天补全，需要同步 Carrot 后端。开启后端推送后，手机离开页面也能收到完成或中断通知。iOS 需 16.4+，请从主屏幕图标打开酒馆后开启 Web Push。
                         </div>
                     </div>
                     <div class="cip-ext-field">
@@ -895,49 +775,7 @@ export function injectExtensionDrawer({
                         <input type="text" id="cip-ext-notif-fail-title" class="text_pole" placeholder="推送标题（默认：AI 回复中断）" value="${s.notifFailTitle || ''}">
                         <input type="text" id="cip-ext-notif-fail-body" class="text_pole" placeholder="推送正文（可留空）" value="${s.notifFailBody || ''}">
                     </div>
-                </div>
-                <div id="cip-ext-pane-font" class="cip-ext-pane" style="display:none;">
-                    <div class="cip-ext-field">
-                        <small>添加/移除全局字体</small>
-                        <div class="cip-ext-font-manage">
-                            <button id="cip-ext-font-add-open" class="menu_button">添加</button>
-                            <button id="cip-ext-font-remove-open" class="menu_button">移除</button>
-                        </div>
-                    </div>
-                    <div class="cip-ext-field">
-                        <small>选择字体后点击应用，会覆盖酒馆全局字体</small>
-                        <div class="cip-ext-font-row">
-                            <select id="cip-ext-font-active" class="text_pole"></select>
-                            <button id="cip-ext-font-apply" class="menu_button">应用</button>
-                        </div>
-                        <div class="cip-ext-font-message-row">
-                            <label>
-                                <span>message 字体大小</span>
-                                <input type="number" id="cip-ext-message-font-size" class="text_pole" min="8" max="96" step="1" placeholder="px" value="${s.globalMessageFontSize || ''}">
-                            </label>
-                            <label>
-                                <span>message 字体粗细</span>
-                                <input type="number" id="cip-ext-message-font-weight" class="text_pole" min="100" max="1000" step="50" placeholder="400" value="${s.globalMessageFontWeight || ''}">
-                            </label>
-                        </div>
-                        <div class="cip-ext-font-message-row">
-                            <label>
-                                <span>message 行间距</span>
-                                <input type="number" id="cip-ext-message-line-height" class="text_pole" min="0.8" max="4" step="0.05" placeholder="1.5" value="${s.globalMessageLineHeight || ''}">
-                            </label>
-                            <label>
-                                <span>message 段间距</span>
-                                <input type="number" id="cip-ext-message-paragraph-spacing" class="text_pole" min="0" max="96" step="1" placeholder="px" value="${s.globalMessageParagraphSpacing || ''}">
-                            </label>
-                        </div>
-                        <div class="cip-ext-font-message-row">
-                            <label>
-                                <span>message 字间距</span>
-                                <input type="number" id="cip-ext-message-letter-spacing" class="text_pole" min="-5" max="20" step="0.1" placeholder="px" value="${s.globalMessageLetterSpacing || ''}">
-                            </label>
-                        </div>
-                    </div>
-                    <div id="cip-ext-font-status" class="cip-ext-status"></div>
+                    <div id="cip-ext-notif-status" class="cip-ext-status" role="status"></div>
                 </div>
                 <div id="cip-ext-pane-api" class="cip-ext-pane" style="display:none;">
 
@@ -1084,27 +922,32 @@ export function injectExtensionDrawer({
         applyFloatIcon(carrotButton);
     });
 
-    bindPromptPane(wrapper, s);
-    bindFontPane(wrapper, s);
-    applyGlobalFont(s.activeGlobalFont);
+    bindNotificationPane(wrapper.querySelector('#cip-ext-pane-notifications'), s);
 
     bindSyncPane();
-    initNotificationSounds();
+    initNotificationSounds(backgroundChatHandlesNotification);
+}
 
-    if (s.notifKeepAlive) startKeepAlive();
+export function initGearPreferences(panel) {
+    const settings = getSettings();
+    const fontPane = panel?.querySelector('#cip-settings-font');
+    const soundPane = panel?.querySelector('#cip-settings-sound');
+    if (fontPane) bindFontPane(fontPane, settings);
+    if (soundPane) bindSoundPane(soundPane, settings);
+    applyGlobalFont(settings.activeGlobalFont);
 }
 
 function bindFontPane(wrapper, s) {
-    const fontAddOpenBtn = document.getElementById('cip-ext-font-add-open');
-    const fontRemoveOpenBtn = document.getElementById('cip-ext-font-remove-open');
-    const fontActiveSelect = document.getElementById('cip-ext-font-active');
-    const fontApplyBtn = document.getElementById('cip-ext-font-apply');
-    const messageFontSizeInput = document.getElementById('cip-ext-message-font-size');
-    const messageFontWeightInput = document.getElementById('cip-ext-message-font-weight');
-    const messageLineHeightInput = document.getElementById('cip-ext-message-line-height');
-    const messageParagraphSpacingInput = document.getElementById('cip-ext-message-paragraph-spacing');
-    const messageLetterSpacingInput = document.getElementById('cip-ext-message-letter-spacing');
-    const fontStatus = document.getElementById('cip-ext-font-status');
+    const fontAddOpenBtn = wrapper.querySelector('#cip-ext-font-add-open');
+    const fontRemoveOpenBtn = wrapper.querySelector('#cip-ext-font-remove-open');
+    const fontActiveSelect = wrapper.querySelector('#cip-ext-font-active');
+    const fontApplyBtn = wrapper.querySelector('#cip-ext-font-apply');
+    const messageFontSizeInput = wrapper.querySelector('#cip-ext-message-font-size');
+    const messageFontWeightInput = wrapper.querySelector('#cip-ext-message-font-weight');
+    const messageLineHeightInput = wrapper.querySelector('#cip-ext-message-line-height');
+    const messageParagraphSpacingInput = wrapper.querySelector('#cip-ext-message-paragraph-spacing');
+    const messageLetterSpacingInput = wrapper.querySelector('#cip-ext-message-letter-spacing');
+    const fontStatus = wrapper.querySelector('#cip-ext-font-status');
 
     const setFontStatus = (message) => {
         if (fontStatus) fontStatus.textContent = message || '';
@@ -1114,6 +957,15 @@ function bindFontPane(wrapper, s) {
         if (fontActiveSelect) fontActiveSelect.value = s.activeGlobalFont || '';
     };
     refreshFontSelects();
+    for (const [input, value] of [
+        [messageFontSizeInput, s.globalMessageFontSize],
+        [messageFontWeightInput, s.globalMessageFontWeight],
+        [messageLineHeightInput, s.globalMessageLineHeight],
+        [messageParagraphSpacingInput, s.globalMessageParagraphSpacing],
+        [messageLetterSpacingInput, s.globalMessageLetterSpacing],
+    ]) {
+        if (input) input.value = value ?? '';
+    }
 
     fontAddOpenBtn?.addEventListener('click', async (e) => {
         e.stopPropagation();
@@ -1186,12 +1038,12 @@ function bindFontPane(wrapper, s) {
     messageLetterSpacingInput?.addEventListener('input', () => setFontStatus(''));
 }
 
-function bindPromptPane(wrapper, s) {
-    const soundAddOpenBtn = document.getElementById('cip-ext-sound-add-open');
-    const soundRemoveOpenBtn = document.getElementById('cip-ext-sound-remove-open');
-    const soundSuccessSelect = document.getElementById('cip-ext-sound-success');
-    const soundFailSelect = document.getElementById('cip-ext-sound-fail');
-    const soundStatus = document.getElementById('cip-ext-sound-status');
+function bindSoundPane(wrapper, s) {
+    const soundAddOpenBtn = wrapper.querySelector('#cip-ext-sound-add-open');
+    const soundRemoveOpenBtn = wrapper.querySelector('#cip-ext-sound-remove-open');
+    const soundSuccessSelect = wrapper.querySelector('#cip-ext-sound-success');
+    const soundFailSelect = wrapper.querySelector('#cip-ext-sound-fail');
+    const soundStatus = wrapper.querySelector('#cip-ext-sound-status');
     const setSoundStatus = (message) => {
         if (soundStatus) soundStatus.textContent = message || '';
     };
@@ -1253,7 +1105,7 @@ function bindPromptPane(wrapper, s) {
     wrapper.querySelectorAll('.cip-ext-sound-play').forEach((btn) => {
         btn.addEventListener('click', async (e) => {
             e.stopPropagation();
-            const sel = document.getElementById(btn.dataset.target);
+            const sel = wrapper.querySelector('#' + btn.dataset.target);
             if (!sel?.value) {
                 setSoundStatus('请选择一个提示音');
                 return;
@@ -1263,23 +1115,23 @@ function bindPromptPane(wrapper, s) {
             setSoundStatus(ok ? '✅ 试听成功' : '❌ 试听失败，请检查直链或浏览器播放权限');
         });
     });
+}
 
-    // --- 系统通知推送 ---
-    const notifPermStatus = document.getElementById('cip-ext-notif-perm-status');
-    const notifRequestPermBtn = document.getElementById('cip-ext-notif-request-perm');
-    const notifTestSuccessBtn = document.getElementById('cip-ext-notif-test-success');
-    const notifTestFailBtn = document.getElementById('cip-ext-notif-test-fail');
-    const notifPopupEnabledCb = document.getElementById('cip-ext-notif-popup-enabled');
-    const notifKeepAliveCb = document.getElementById('cip-ext-notif-keep-alive');
-    const notifSuccessTitleInput = document.getElementById('cip-ext-notif-success-title');
-    const notifSuccessBodyInput = document.getElementById('cip-ext-notif-success-body');
-    const notifFailTitleInput = document.getElementById('cip-ext-notif-fail-title');
-    const notifFailBodyInput = document.getElementById('cip-ext-notif-fail-body');
-    const keepAlivePlayerHost = document.createElement('div');
-    keepAlivePlayerHost.className = 'cip-ext-field cip-ext-keep-alive-player';
-    keepAlivePlayerHost.innerHTML = '<small>Silence Player</small>';
-    keepAlivePlayerHost.appendChild(getOrCreateKeepAliveAudio());
-    notifKeepAliveCb?.closest('.cip-ext-checkboxes')?.after(keepAlivePlayerHost);
+function bindNotificationPane(wrapper, s) {
+    const status = wrapper.querySelector('#cip-ext-notif-status');
+    const setNotificationStatus = (message) => {
+        if (status) status.textContent = message;
+    };
+    const notifPermStatus = wrapper.querySelector('#cip-ext-notif-perm-status');
+    const notifRequestPermBtn = wrapper.querySelector('#cip-ext-notif-request-perm');
+    const notifTestSuccessBtn = wrapper.querySelector('#cip-ext-notif-test-success');
+    const notifTestFailBtn = wrapper.querySelector('#cip-ext-notif-test-fail');
+    const notifPopupEnabledCb = wrapper.querySelector('#cip-ext-notif-popup-enabled');
+    const backgroundChatCb = wrapper.querySelector('#cip-ext-background-chat');
+    const notifSuccessTitleInput = wrapper.querySelector('#cip-ext-notif-success-title');
+    const notifSuccessBodyInput = wrapper.querySelector('#cip-ext-notif-success-body');
+    const notifFailTitleInput = wrapper.querySelector('#cip-ext-notif-fail-title');
+    const notifFailBodyInput = wrapper.querySelector('#cip-ext-notif-fail-body');
 
     const refreshPermStatus = () => {
         if (notifPermStatus) notifPermStatus.textContent = getNotifPermStatus();
@@ -1292,31 +1144,31 @@ function bindPromptPane(wrapper, s) {
         const result = await requestNotifPermission();
         refreshPermStatus();
         if (result === 'unsupported') {
-            setSoundStatus('❌ 此浏览器不支持系统通知');
+            setNotificationStatus('❌ 此浏览器不支持系统通知');
         } else if (result === 'granted') {
-            setSoundStatus('✅ 通知权限已授权');
+            setNotificationStatus('✅ 通知权限已授权');
         } else if (result === 'denied') {
             if (before === 'denied') {
-                setSoundStatus('❌ 通知权限之前已被拒绝。请在浏览器地址栏左侧点击网站信息图标 → 通知 → 允许，然后刷新页面');
+                setNotificationStatus('❌ 通知权限之前已被拒绝。请在浏览器地址栏左侧点击网站信息图标 → 通知 → 允许，然后刷新页面');
             } else {
-                setSoundStatus('❌ 通知权限被拒绝');
+                setNotificationStatus('❌ 通知权限被拒绝');
             }
         } else if (result === 'default') {
-            setSoundStatus('⚠️ 未做选择，请在弹出的对话框中点击"允许"');
+            setNotificationStatus('⚠️ 未做选择，请在弹出的对话框中点击"允许"');
         }
     });
 
     const sendTestNotif = (title, body, label) => {
         if (!('Notification' in window)) {
-            setSoundStatus('❌ 此浏览器不支持系统通知');
+            setNotificationStatus('❌ 此浏览器不支持系统通知');
             return;
         }
         if (Notification.permission !== 'granted') {
-            setSoundStatus('❌ 请先申请通知权限');
+            setNotificationStatus('❌ 请先申请通知权限');
             return;
         }
         showSystemNotification(title, body);
-        setSoundStatus(`✅ ${label}测试通知已发送`);
+        setNotificationStatus(`✅ ${label}测试通知已发送`);
     };
 
     notifTestSuccessBtn?.addEventListener('click', (e) => {
@@ -1342,23 +1194,18 @@ function bindPromptPane(wrapper, s) {
         saveSettings();
     });
 
-    notifKeepAliveCb?.addEventListener('change', () => {
-        s.notifKeepAlive = notifKeepAliveCb.checked;
+    backgroundChatCb?.addEventListener('change', () => {
+        s.backgroundChat = backgroundChatCb.checked;
         saveSettings();
-        if (s.notifKeepAlive) {
-            startKeepAlive();
-        } else {
-            stopKeepAlive();
-        }
     });
 
-    const notifWebPushCb = document.getElementById('cip-ext-notif-webpush');
-    const notifWebPushTestBtn = document.getElementById('cip-ext-notif-webpush-test');
+    const notifWebPushCb = wrapper.querySelector('#cip-ext-notif-webpush');
+    const notifWebPushTestBtn = wrapper.querySelector('#cip-ext-notif-webpush-test');
 
     import('./push-client.js?v=8.0.60').then((m) => m.getBackendPushMode()).then((mode) => {
         if (mode !== 'termux-local') return;
-        const label = document.getElementById('cip-ext-notif-webpush-label');
-        const help = document.getElementById('cip-ext-notif-webpush-help');
+        const label = wrapper.querySelector('#cip-ext-notif-webpush-label');
+        const help = wrapper.querySelector('#cip-ext-notif-webpush-help');
         if (label) label.textContent = '后端通知（Termux 本机直达，无需 Google 推送）';
         if (help) help.textContent = '本机通过 localhost 访问 Termux 酒馆时使用安卓本地通知。新版 Google Play 版已内置支持，无需额外 App；GitHub/F-Droid 版需同来源的 Termux:API 应用及 pkg install termux-api。请允许对应应用的安卓通知权限。无需 Google 网络、浏览器推送权限或 HTTPS；酒馆后端须保持运行。上方权限和测试按钮仅用于浏览器通知，请点“测试 Termux 本地通知”确认。';
         if (notifWebPushTestBtn) notifWebPushTestBtn.textContent = '测试 Termux 本地通知';
@@ -1373,12 +1220,12 @@ function bindPromptPane(wrapper, s) {
                 const result = await enableBackendPush();
                 s.notifWebPush = true;
                 saveSettings();
-                setSoundStatus(result.mode === 'termux-local' ? '✅ Termux 本地通知已开启，请点击测试确认安卓通知权限' : `✅ 后端推送已开启（当前 ${result.count || 1} 个设备已订阅）`);
+                setNotificationStatus(result.mode === 'termux-local' ? '✅ Termux 本地通知已开启，请点击测试确认安卓通知权限' : `✅ 后端推送已开启（当前 ${result.count || 1} 个设备已订阅）`);
             } catch (e) {
                 notifWebPushCb.checked = false;
                 s.notifWebPush = false;
                 saveSettings();
-                setSoundStatus(`❌ ${e?.message || '开启后端推送失败'}`);
+                setNotificationStatus(`❌ ${e?.message || '开启后端推送失败'}`);
             } finally {
                 notifWebPushCb.disabled = false;
                 if (notifWebPushTestBtn) notifWebPushTestBtn.disabled = false;
@@ -1390,12 +1237,12 @@ function bindPromptPane(wrapper, s) {
             try {
                 const { disableBackendPush } = await import('./push-client.js?v=8.0.60');
                 await disableBackendPush();
-                setSoundStatus('后端通知已关闭');
+                setNotificationStatus('后端通知已关闭');
             } catch (e) {
                 s.notifWebPush = true;
                 notifWebPushCb.checked = true;
                 saveSettings();
-                setSoundStatus(`❌ ${e?.message || '关闭后端通知失败'}`);
+                setNotificationStatus(`❌ ${e?.message || '关闭后端通知失败'}`);
             } finally {
                 notifWebPushCb.disabled = false;
                 if (notifWebPushTestBtn) notifWebPushTestBtn.disabled = false;
@@ -1411,26 +1258,26 @@ function bindPromptPane(wrapper, s) {
             const { enableBackendPush, sendBackendPush, getBackendPushMode } = await import('./push-client.js?v=8.0.60');
             // 还没订阅（没勾开关，或勾了但没订上）时，先自动订阅一次再测——省得报「没有已订阅的设备」
             if (!s.notifWebPush || !notifWebPushCb?.checked || await getBackendPushMode() === 'termux-local') {
-                setSoundStatus('正在开启后端推送…');
+                setNotificationStatus('正在开启后端推送…');
                 try {
                     const enabled = await enableBackendPush();
                     s.notifWebPush = true;
                     saveSettings();
                     if (notifWebPushCb) notifWebPushCb.checked = true;
-                    setSoundStatus(enabled.mode === 'termux-local' ? '正在测试 Termux 本地通知…' : `✅ 后端推送已开启（${enabled.count || 1} 个设备），正在发送测试…`);
+                    setNotificationStatus(enabled.mode === 'termux-local' ? '正在测试 Termux 本地通知…' : `✅ 后端推送已开启（${enabled.count || 1} 个设备），正在发送测试…`);
                 } catch (err) {
-                    setSoundStatus(`❌ ${err?.message || '开启后端推送失败'}`);
+                    setNotificationStatus(`❌ ${err?.message || '开启后端推送失败'}`);
                     return;
                 }
             }
             const result = await sendBackendPush('carrot 测试推送', '收到这条说明后端推送链路正常', 'carrot-push-test');
             if (result?.ok && result.sent > 0) {
-                setSoundStatus(result.mode === 'termux-local' ? '✅ 已调用安卓本地通知；若未显示，请检查 Termux（或 Termux:API）的通知权限' : `✅ 已推送到 ${result.sent} 个设备${result.removed ? `（清理了 ${result.removed} 个失效订阅）` : ''}`);
+                setNotificationStatus(result.mode === 'termux-local' ? '✅ 已调用安卓本地通知；若未显示，请检查 Termux（或 Termux:API）的通知权限' : `✅ 已推送到 ${result.sent} 个设备${result.removed ? `（清理了 ${result.removed} 个失效订阅）` : ''}`);
             } else {
-                setSoundStatus(`❌ ${result?.error || '推送未送达，请检查后端日志及推送服务网络连接'}`);
+                setNotificationStatus(`❌ ${result?.error || '推送未送达，请检查后端日志及推送服务网络连接'}`);
             }
         } catch (err) {
-            setSoundStatus(`❌ ${err?.message || '测试后端通知失败'}`);
+            setNotificationStatus(`❌ ${err?.message || '测试后端通知失败'}`);
         } finally {
             notifWebPushTestBtn.disabled = false;
             if (notifWebPushCb) notifWebPushCb.disabled = false;
@@ -1560,7 +1407,7 @@ async function initApiPane() {
 
         // 前后端版本一致性检查（copy 部署，升级后需同步后端）
         if (ready && st.version) {
-            const FE_VERSION = '8.0.54';
+            const FE_VERSION = '8.0.55';
             if (String(st.version) !== FE_VERSION) {
                 runtimeInfo.innerHTML += `<br><span style="color:#d33;">⚠ 后端 plugin v${st.version} 与前端 v${FE_VERSION} 不一致，请点击「${restartBtn.textContent}」</span>`;
             }

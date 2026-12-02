@@ -1,6 +1,6 @@
 {
   "name": "carrot-plugin",
-  "version": "8.0.54",
+  "version": "8.0.55",
   "description": "carrot SillyTavern server plugin backend",
   "main": "index.js",
   "private": true,

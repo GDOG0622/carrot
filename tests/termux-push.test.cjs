@@ -92,6 +92,18 @@ test('local test sends no Web Push; remote access stays Web Push; persisted proa
     assert.deepEqual(calls, { local: 2, web: 3 });
 });
 
+test('background generation push uses subscriptions for the submitting account', async () => {
+    const { api, calls } = pushFixture();
+    for (const handle of ['alice', 'bob']) {
+        const subscription = { endpoint: 'https://example.test/' + handle, keys: { p256dh: 'a', auth: 'b' } };
+        await invoke(api.subscribe, { user: { profile: { handle } }, body: { subscription } });
+    }
+    await api.sendBackgroundNotification('alice', false, { title: 'Done' });
+    assert.equal(calls.web, 1);
+    await api.sendBackgroundNotification('no-subscription', false, { title: 'Done' });
+    assert.equal(calls.web, 1);
+});
+
 function clientFixture(mode = 'termux-local', hostname = 'localhost') {
     const calls = [];
     let removed = false;

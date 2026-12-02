@@ -581,13 +581,13 @@ emoji-picker {
     display: flex;
     /* 调整：压缩齿轮面板导航按钮间距 */
     gap: 6px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: center;
 }
 .cip-settings-tab {
     /* 调整：压缩齿轮面板导航按钮间距 */
-    flex: 1 1 0;
-    min-width: 0;
+    flex: 0 0 auto;
+    white-space: nowrap;
     padding: 6px 10px;
     background: rgba(255, 255, 255, 0.1);
     border: 1px solid rgba(255, 255, 255, 0.2);
@@ -1306,7 +1306,7 @@ emoji-picker {
     padding-bottom: 8px;
 }
 .cip-settings-tab {
-    padding: 6px 12px;
+    padding: 6px 9px;
     font-size: 13px;
     border: 1px solid var(--cip-border-color);
     border-radius: 16px;
@@ -1548,11 +1548,6 @@ emoji-picker {
 
 #cip-extension-container .cip-ext-nav,
 #cip-extension-container .cip-ext-sync-btns,
-#cip-extension-container .cip-ext-sound-manage,
-#cip-extension-container .cip-ext-sound-row,
-#cip-extension-container .cip-ext-font-manage,
-#cip-extension-container .cip-ext-font-row,
-#cip-extension-container .cip-ext-font-message-row,
 #cip-extension-container .cip-ext-float-visible-row {
     display: flex;
     flex-direction: row;
@@ -1563,10 +1558,6 @@ emoji-picker {
 
 #cip-extension-container .cip-ext-nav-btn,
 #cip-extension-container .cip-ext-sync-btns button,
-#cip-extension-container .cip-ext-sound-manage button,
-#cip-extension-container .cip-ext-sound-row button,
-#cip-extension-container .cip-ext-font-manage button,
-#cip-extension-container .cip-ext-font-row button,
 #cip-extension-container .cip-ext-float-visible-row button {
     width: auto;
     min-width: max-content;
@@ -1620,12 +1611,42 @@ emoji-picker {
     line-height: 1;
 }
 
-#cip-extension-container .cip-ext-sound-row select,
-#cip-extension-container .cip-ext-font-row select {
-    flex: 1 1 auto;
+:is(#cip-settings-font, #cip-settings-sound) .cip-ext-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
 }
 
-#cip-extension-container .cip-ext-font-message-row label {
+#cip-settings-panel :is(.cip-ext-sound-manage, .cip-ext-sound-row, .cip-ext-font-manage, .cip-ext-font-row, .cip-ext-font-message-row) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+:is(#cip-settings-font, #cip-settings-sound) :is(select, input, button) {
+    min-height: 32px;
+    margin: 0;
+}
+
+:is(#cip-settings-font, #cip-settings-sound) :is(select, input) {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+:is(#cip-settings-font, #cip-settings-sound) button {
+    width: auto;
+    flex-shrink: 0;
+    padding-inline: 10px;
+    white-space: nowrap;
+}
+
+#cip-settings-panel :is(.cip-ext-sound-manage, .cip-ext-font-manage) button {
+    flex: 1 1 0;
+}
+
+#cip-settings-font .cip-ext-font-message-row label {
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
@@ -1634,13 +1655,8 @@ emoji-picker {
     font-size: 12px;
 }
 
-#cip-extension-container .cip-ext-font-message-row input {
-    width: 100%;
-}
-
-#cip-extension-container .cip-ext-sound-manage button,
-#cip-extension-container .cip-ext-font-manage button {
-    flex: 1 1 0;
+:is(#cip-settings-font, #cip-settings-sound) .cip-settings-panel-note {
+    color: var(--cip-text-color);
 }
 
 .cip-popup-font-content {
@@ -1678,12 +1694,6 @@ emoji-picker {
     opacity: 0.75;
 }
 
-#cip-extension-container .cip-ext-divider {
-    border: none;
-    border-top: 1px solid var(--cip-border-color, rgba(255,255,255,0.1));
-    margin: 6px 0;
-}
-
 #cip-extension-container .cip-ext-notif-perm-row {
     display: flex;
     align-items: center;
@@ -1699,12 +1709,6 @@ emoji-picker {
     font-size: 12px;
     opacity: 0.8;
     white-space: nowrap;
-}
-
-#cip-extension-container .cip-ext-keep-alive-player audio {
-    display: block;
-    width: 100%;
-    min-height: 32px;
 }
 
 .carrot-format-rendered {

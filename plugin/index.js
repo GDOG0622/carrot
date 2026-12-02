@@ -37,6 +37,7 @@ function detectRuntime() {
 }
 
 const runtime = detectRuntime();
+let stopBackgroundChat;
 
 function getStRoot() {
     return path.resolve(__dirname, '..', '..');
@@ -73,7 +74,7 @@ function findSourcePluginDir() {
 function copyDirContents(source, dest) {
     fs.mkdirSync(dest, { recursive: true });
     for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
-        if (entry.name === 'covers' || entry.name === 'uploads' || entry.name === 'push-data') continue;
+        if (entry.name === 'covers' || entry.name === 'uploads' || entry.name === 'push-data' || entry.name === 'background-data') continue;
         const from = path.join(source, entry.name);
         const to = path.join(dest, entry.name);
         if (entry.isDirectory()) {
@@ -207,6 +208,9 @@ async function init(router) {
     router.post('/push/unsubscribe', push.unsubscribe);
     router.post('/push/notify', push.notify);
 
+    const { initBackgroundChat } = require('./background-chat');
+    stopBackgroundChat = initBackgroundChat(router, push.sendBackgroundNotification);
+
     // char 主动发消息（后端驱动）
     const proactive = require('./proactive');
     router.get('/proactive/defaults', proactive.defaultsHandler);
@@ -225,6 +229,7 @@ async function init(router) {
 }
 
 async function exit() {
+    stopBackgroundChat?.();
     console.log('[carrot-plugin] 退出');
 }
 
