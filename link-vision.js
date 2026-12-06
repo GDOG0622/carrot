@@ -23,19 +23,18 @@ function parseAttrs(attrText) {
     return attrs;
 }
 
-function extractCoverUrls(text) {
+function extractCoverUrls(text, includeCovers = true) {
     const covers = [];
     LINK_BLOCK_RE.lastIndex = 0;
     CARROT_IMAGE_RE.lastIndex = 0;
     let m;
-    while ((m = LINK_BLOCK_RE.exec(String(text || ''))) !== null) {
-        const cover = parseAttrs(m[1]).cover;
-        if (cover && !covers.includes(cover)) covers.push(cover);
-        if (covers.length >= MAX_IMAGES_PER_MESSAGE) break;
-    }
     while (covers.length < MAX_IMAGES_PER_MESSAGE && (m = CARROT_IMAGE_RE.exec(String(text || ''))) !== null) {
         const src = parseAttrs(m[1]).src;
         if (src && !covers.includes(src)) covers.push(src);
+    }
+    while (includeCovers && covers.length < MAX_IMAGES_PER_MESSAGE && (m = LINK_BLOCK_RE.exec(String(text || ''))) !== null) {
+        const cover = parseAttrs(m[1]).cover;
+        if (cover && !covers.includes(cover)) covers.push(cover);
     }
     return covers;
 }
@@ -113,10 +112,10 @@ function ensureOpenAiContentArray(message) {
     return message.content;
 }
 
-async function attachCoversToMessage(message) {
+async function attachCoversToMessage(message, includeCovers) {
     if (!message || typeof message !== 'object' || attachedMessages.has(message)) return 0;
     const text = getMessageText(message);
-    const covers = extractCoverUrls(text)
+    const covers = extractCoverUrls(text, includeCovers)
         .map(normalizeCoverUrl)
         .filter(Boolean);
     if (!covers.length) return 0;
@@ -145,13 +144,13 @@ async function attachCoversToMessage(message) {
 
 async function handlePromptReady(eventData) {
     const settings = getSettings();
-    if (settings.linkParse?.attachCoverImage === false) return;
+    const includeCovers = settings.linkParse?.attachCoverImage !== false;
     const chat = Array.isArray(eventData) ? eventData : eventData?.chat;
     if (!Array.isArray(chat)) return;
 
     let added = 0;
     for (const message of chat) {
-        added += await attachCoversToMessage(message);
+        added += await attachCoversToMessage(message, includeCovers);
     }
     if (added) {
         console.info(`Carrot: attached ${added} image(s) for multimodal prompt`);
